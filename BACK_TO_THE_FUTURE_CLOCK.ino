@@ -1,7 +1,8 @@
-#include "Arduino.h"
-#include "TM1637Display.h"
-#include "WiFiManager.h"
-#include "NTPClient.h"
+#include <Arduino.h>
+#include <TM1637Display.h>
+#include <WiFiManager.h>
+#include <NTPClient.h>
+#include "secrets.h" // WiFi credentials (copy secrets.example.h -> secrets.h)
 
 
 // Module connection pins (Digital Pins)
@@ -67,12 +68,26 @@ void setup()
   pinMode(33, OUTPUT);
   Serial.begin(115200);
   
-    WiFiManager manager;    
-     
-   manager.setTimeout(180);
-  //fetches ssid and password and tries to connect, if connections succeeds it starts an access point with the name called "BTTF_CLOCK" and waits in a blocking loop for configuration
-  res = manager.autoConnect("BTTF_CLOCK","password");
-  
+  // Try the WiFi credentials from secrets.h first
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print("Connecting to ");
+  Serial.println(WIFI_SSID);
+  unsigned long wifiStart = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - wifiStart < 15000) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println();
+  res = (WiFi.status() == WL_CONNECTED);
+
+  if(!res) {
+    // Fallback: WiFiManager config portal (access point from secrets.h)
+    WiFiManager manager;
+    manager.setTimeout(180);
+    res = manager.autoConnect(AP_SSID, AP_PASSWORD);
+  }
+
   if(!res) {
   Serial.println("failed to connect and timeout occurred");
   ESP.restart(); //reset and try again
